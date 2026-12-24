@@ -49,6 +49,7 @@ export async function createHold(db, body, now) {
   if (taken) throw new ApiError(409, 'SLOT_TAKEN', 'Someone else is holding or has booked this slot.');
 
   
+  db.prepare("UPDATE holds SET status = 'released' WHERE slot_id = ? AND status = 'active' AND expires_at <= ?").run(slot.slotId, now);
   const id = randomUUID();
   const expiresAt = now + HOLD_MS;
   db.prepare(

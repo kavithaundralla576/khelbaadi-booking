@@ -40,3 +40,8 @@ Two or three sentences.
 - File: public/format.js
 - Cause: paise shown as rupees, US grouping
 - Fix: divide by 100, use en-IN
+
+## Bug 5: Double booking
+- File: db/migrations/002_unique_slot_claim.sql, src/holds.js
+- Cause: database allowed two holds on one slot
+- Fix: unique index, and expired holds are released before a new hold
