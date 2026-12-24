@@ -19,3 +19,34 @@ test('example: the health check answers', async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { ok: true });
 });
+
+const has = (res, id) => res.body.slots.some((s) => s.slotId === id);
+const hold = (slotId, phone) => app.post('/api/holds', { slotId, name: 'Kavitha', phone });
+
+test('late 23:00 slot exists on a Friday', async () => {
+  const res = await app.get('/api/slots?pitch=VN-C1&date=2026-12-18');
+  assert.ok(has(res, 'VN-C1-2026-12-18-23'));
+});
+
+test('late 23:00 slot does not exist on a Thursday', async () => {
+  const res = await app.get('/api/slots?pitch=VN-C1&date=2026-12-24');
+  assert.ok(!has(res, 'VN-C1-2026-12-24-23'));
+});
+
+test('12-digit phone starting with 91 is accepted', async () => {
+  const res = await hold('VN-C1-2026-12-19-18', '919876543210');
+  assert.equal(res.status, 201);
+});
+
+test('released hold makes the slot free again', async () => {
+  const first = await hold('VN-C1-2026-12-20-18', '9876500001');
+  await app.del('/api/holds/' + first.body.holdId);
+  const second = await hold('VN-C1-2026-12-20-18', '9876500002');
+  assert.equal(second.status, 201);
+});
+
+test('hold exactly 60 minutes before start is allowed', async () => {
+  app.setNow('2026-12-18T17:00:00+05:30');
+  const res = await hold('VN-C1-2026-12-18-18', '9876500003');
+  assert.equal(res.status, 201);
+});
