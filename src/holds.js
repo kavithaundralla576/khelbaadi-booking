@@ -41,6 +41,8 @@ export async function createHold(db, body, now) {
 
   const amountPaise = await priceFor(slot.pitch, slot.date, slot.hour);
 
+  db.exec('BEGIN IMMEDIATE');
+  try {
   const active = db.prepare(`SELECT COUNT(*) AS n FROM holds WHERE phone = ? AND status = 'active' AND expires_at > ?`).get(phone, now).n;
   if (active >= MAX_ACTIVE_HOLDS) {
     throw new ApiError(409, 'HOLD_LIMIT', 'You already hold 2 slots. Confirm or release one first.');
@@ -56,7 +58,12 @@ export async function createHold(db, body, now) {
     `INSERT INTO holds (id, slot_id, pitch_id, phone, name, amount_paise, status, created_at, expires_at)
      VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
   ).run(id, slot.slotId, slot.pitch.id, phone, name, amountPaise, now, expiresAt);
+  db.exec('COMMIT');
   return { holdId: id, slotId: slot.slotId, amountPaise, expiresAt: toIstIso(expiresAt) };
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }
 
 export function confirmHold(db, holdId, now) {
